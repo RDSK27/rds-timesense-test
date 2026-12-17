@@ -390,7 +390,7 @@ if('serviceWorker' in navigator){
           <button class="start-btn rank-btn" ontouchend="event.stopPropagation();" onclick="showRanking()" aria-label="Ranking"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 13.5v7.5M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3"/></svg></button>
         </div>
       </div>
-  <div class="app-ver" style="margin-top:6px;padding-top:0;">v1</div>
+  <div class="app-ver" style="margin-top:6px;padding-top:0;">v2</div>
   <div id="user-name-bar" style="margin-top:8px;">
     <div style="display:flex;width:200px;gap:0;margin:0 auto;">
       <input id="user-ini-input" type="text" maxlength="3" placeholder="INI"
@@ -492,7 +492,7 @@ if('serviceWorker' in navigator){
         </div>
         <div class="rq">
           <div class="rq-v" id="rTime">0:00.00</div>
-          <div class="rq-k" id="rKT">Media (ms)</div>
+          <div class="rq-k" id="rKT">Media (s)</div>
         </div>
         <div class="rq">
           <div class="rq-v" id="rBest">--</div>
@@ -608,7 +608,8 @@ var S={mode:'normal',stim:'std',total:'15',n:15,name:'RDS',sport:'',E:[],J:[],ti
   sum:0,up:0,rt:0,bad:0,saved:null,resAvg:0,resTotal:0,board:null};
 
 /* ---------- TIME SENSE (2026-12-17, idea de Roberto) ----------
-   10 circulos de distinto tamano, cada uno con un aro. El siguiente parpadea (solo el centro). Al pulsarlo, su aro se va completando
+   v2 (Roberto, 17-dic-2026): CINCO circulos iguales y grandes, fijos como el 5 de un dado (el dedo tapaba los pequenos). Tiempos en segundos (0,171).
+   5 circulos, cada uno con un aro. El siguiente parpadea (solo el centro). Al pulsarlo, su aro se va completando
    mientras se MANTIENE el dedo; hay que SOLTAR justo cuando se cierra y saltar al siguiente.
    DESFASE = momento de soltar - momento del cierre (negativo = antes, positivo = tarde). Se suma en valor absoluto.
    SALTO = de soltar a tocar el siguiente. El salto y la reaccion inicial se muestran pero NO cuentan (Roberto, 17-dic).
@@ -619,7 +620,7 @@ var S={mode:'normal',stim:'std',total:'15',n:15,name:'RDS',sport:'',E:[],J:[],ti
    Soltar antes de TS_MIN ms = toque corto: se repite ese circulo sin penalizar. Tocar otro circulo = fallo (se cuenta, no penaliza).
    Datos: {mode, stim:'std', total ('15'|'25'|'50'; Limite '5'), name, avg = desfase medio (ms), tt = desfase total (ms), ensayos (saltos; en
    Limite, ms aguantados), med = desfase medio con signo, jmp = salto medio, n = saltos, ts}. */
-var TS_VEL=[0.7,1.7], TS_CREDIT=5000, TS_MIN=250, TS_HIDE=0.5, TS_R=[54,50,47,44,41,39,37,35,33,31];
+var TS_VEL=[0.7,1.7], TS_CREDIT=5000, TS_MIN=250, TS_HIDE=0.5, TS_GAP=12, TS_EDGE=6, TS_RMAX=120;
 function filterInitials(el){ el.value=el.value.replace(/[^A-Za-z]/g,'').toUpperCase(); }
 function shuffleArr(a){ var i,j,t; for(i=a.length-1;i>0;i--){ j=Math.floor(Math.random()*(i+1)); t=a[i];a[i]=a[j];a[j]=t; } return a; }
 function tsRnd(a,b){ return a+Math.random()*(b-a); }
@@ -631,18 +632,15 @@ function tsDur(n,last){   /* n vueltas en ms */
   for(k=0;k<200 && bs;k++){ s=shuffleArr(L.slice()); m=0; for(i=0;i<n;i++){ var p=i?s[i-1]:last; if(p && Math.max(s[i],p)/Math.min(s[i],p)<1.15) m++; } if(m<bs){ bs=m; best=s; } }
   return best;
 }
-function tsLayout(w,h,R){   /* 10 circulos sin tocarse en un tablero de w x h (R: otros radios, en x2) */
-  var u=R?Math.min(1.3,Math.sqrt(w*h/(375*300))):Math.min(1.6,Math.min(w/375,h/600)), q=u, RR=R||TS_R, k, i, t, C, p, r, x, y, ok;
-  for(k=0;k<600;k++){ if(k%40===39) q*=0.95; C=[]; ok=true;
-    for(i=0;i<RR.length && ok;i++){ r=RR[i]*q; p=null;
-      for(t=0;t<120 && !p;t++){ x=tsRnd(r+6,w-r-6); y=tsRnd(r+6,h-r-6); if(C.every(function(c){ return Math.hypot(c.x-x,c.y-y)>c.r+r+12*u; })) p={x:Math.round(x),y:Math.round(y),r:Math.round(r)}; }
-      if(p) C.push(p); else ok=false; }
-    if(ok) return shuffleArr(C); }
-  return C;
+function tsLayout(w,h){   /* los cinco del dado, tan grandes como quepan en w x h y sin separarse mas de lo necesario (saltos cortos en tableta) */
+  var r, dx, dy, m=TS_EDGE, g=TS_GAP, d;
+  for(r=TS_RMAX;r>20;r--){ dx=w/2-r-m; dy=h/2-r-m; if(2*dx>=2*r+g && 2*dy>=2*r+g && Math.hypot(dx,dy)>=2*r+g) break; }
+  d=2*r+g+6; dx=Math.min(dx,Math.max(r+g/2,d*0.72)); dy=Math.min(dy,Math.max(r+g/2,Math.sqrt(Math.max(0,d*d-dx*dx)))); dx=Math.min(w/2-r-m,Math.max(dx,Math.sqrt(Math.max(0,d*d-dy*dy))));
+  return [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]].map(function(p){ return {x:Math.round(w/2+p[0]*dx),y:Math.round(h/2+p[1]*dy),r:r}; });
 }
 /* partida completa: circulos, orden, vueltas y punto de inicio de cada aro (en Limite, de sobra) */
-function tsGame(w,h,n,hide,R){
-  var g={w:w,h:h,n:n,hide:!!hide,C:tsLayout(w,h,R),N:[],D:[],A:[]}, i, a=-1, b=-1, c;
+function tsGame(w,h,n,hide){
+  var g={w:w,h:h,n:n,hide:!!hide,C:tsLayout(w,h),N:[],D:[],A:[]}, i, a=-1, b=-1, c;
   while(g.D.length<n) g.D=g.D.concat(tsDur(Math.min(n-g.D.length<20?n-g.D.length:10,50), g.D[g.D.length-1]));
   for(i=0;i<n;i++){ do{ c=Math.floor(Math.random()*g.C.length); }while(c===a||c===b); g.N.push(c); b=a; a=c; g.A.push(hide?Math.round(Math.random()*360):0); }
   return g;
@@ -684,14 +682,14 @@ TSBoard.prototype={
     if(this.cb.err) this.cb.err(er,k); if(this.st==='play' && k+1>=this.g.n){ this.stop(); this.loopOn(); clearInterval(this.iv); this.iv=0; if(this.cb.end) this.cb.end(); } },
   draw:function(){ var c=this.cx, g=this.g, me=this, now=performance.now(), s; if(!this.W) return; c.setTransform(this.d,0,0,this.d,0,0); c.clearRect(0,0,this.W,this.H); if(!g) return;
     s=this.s; c.translate(this.ox,this.oy); c.scale(s,s);
-    g.C.forEach(function(o,i){ var lw=o.r*0.3, r=o.r-lw/2, run=i===me.act && me.st==='play' && !me.rel, on=i===me.next && Math.floor((now-me.bt)/me.per)%2===0, bad=i===me.badC && now-me.badT<260, p, a0, al=1;
+    g.C.forEach(function(o,i){ var lw=o.r*0.26, r=o.r-lw/2, run=i===me.act && me.st==='play' && !me.rel, on=i===me.next && Math.floor((now-me.bt)/me.per)%2===0, bad=i===me.badC && now-me.badT<260, p, a0, al=1;
       c.lineWidth=lw; c.strokeStyle='#dcdcd8'; c.beginPath(); c.arc(o.x,o.y,r,0,7); c.stroke();
       if(run){ p=Math.min(1,(now-me.t0)/g.D[me.k]); a0=-Math.PI/2+g.A[me.k]*Math.PI/180; if(g.hide) al=Math.max(0,Math.min(1,(TS_HIDE-p)/0.12));
         if(al>0 && p>0){ c.globalAlpha=al; c.strokeStyle='#c8321f'; c.beginPath(); c.arc(o.x,o.y,r,a0,a0+p*2*Math.PI); c.stroke(); c.globalAlpha=1; } }
       c.beginPath(); c.arc(o.x,o.y,o.r-lw+0.5,0,7); c.fillStyle=bad?'#777':(run?'#111':(on?'#c8321f':'#fff')); c.fill();
       c.lineWidth=2; c.strokeStyle='#111'; c.beginPath(); c.arc(o.x,o.y,o.r,0,7); c.stroke(); c.beginPath(); c.arc(o.x,o.y,o.r-lw,0,7); c.stroke();
       if(run){ c.lineWidth=4; c.beginPath(); c.moveTo(o.x+Math.cos(a0)*(o.r-lw-3),o.y+Math.sin(a0)*(o.r-lw-3)); c.lineTo(o.x+Math.cos(a0)*(o.r+5),o.y+Math.sin(a0)*(o.r+5)); c.stroke(); } });
-    me.fb=me.fb.filter(function(f){ return now-f.t<1000; }); me.fb.forEach(function(f){ var o=g.C[f.i], sz=Math.max(17/s,o.r*0.46), m=sz*2.2, x=Math.max(m,Math.min(g.w-m,o.x)); c.globalAlpha=Math.min(1,(1000-(now-f.t))/300); c.font='900 '+sz+'px Arial'; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=6/s; c.lineJoin='round'; c.strokeStyle='#fff'; c.strokeText(f.s,x,o.y); c.fillStyle=f.c; c.fillText(f.s,x,o.y); c.globalAlpha=1; }); }
+    me.fb=me.fb.filter(function(f){ return now-f.t<1000; }); me.fb.forEach(function(f){ var o=g.C[f.i], sz=Math.max(17/s,o.r*0.36), m=sz*2.2, x=Math.max(m,Math.min(g.w-m,o.x)); c.globalAlpha=Math.min(1,(1000-(now-f.t))/300); c.font='900 '+sz+'px Arial'; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=6/s; c.lineJoin='round'; c.strokeStyle='#fff'; c.strokeText(f.s,x,o.y); c.fillStyle=f.c; c.fillText(f.s,x,o.y); c.globalAlpha=1; }); }
 };
 
 function startGame(){ if(isX2()){ startX2(); return; }
@@ -759,8 +757,8 @@ function finishNormal(){
   var lim=S.mode==='limite', E=S.E, n=E.length, ab=E.map(function(o){ return Math.abs(o.e); }), med=tsMean(E.map(function(o){ return o.e; })), avg=tsMean(ab);
   S.resAvg=avg; S.resTotal=S.sum; S.resMed=med; S.resJmp=tsMean(S.J); S.resEnsayos=lim?Math.round(S.up):n; S.saved=n?false:null;
   $('rK1').textContent=lim?'Tiempo aguantado':'Desfase total'; $('rAvg').textContent=tsSec(lim?S.up:S.sum); $('rK2').textContent='segundos · '+n+(n===1?' salto':' saltos');
-  $('rTime').textContent=Math.round(avg); $('rKT').textContent='Media (ms)'; $('rBest').textContent=n?Math.round(Math.min.apply(null,ab)):'--'; $('rK3').textContent='Mejor (ms)';
-  $('rWorst').textContent=Math.round(Math.abs(med)); $('rK4').textContent=Math.abs(med)<10?'Sin tendencia':(med<0?'Te adelantas (ms)':'Te retrasas (ms)');
+  $('rTime').textContent=tsSec(avg); $('rKT').textContent='Media (s)'; $('rBest').textContent=n?tsSec(Math.min.apply(null,ab)):'--'; $('rK3').textContent='Mejor (s)';
+  $('rWorst').textContent=tsSec(med); $('rK4').textContent=Math.abs(med)<10?'Sin tendencia':(med<0?'Te adelantas (s)':'Te retrasas (s)');
   var rm=$('resMsg'); rm.style.display=lim?'block':'none'; rm.textContent='Crédito agotado';
   var en=$('resEns'); en.style.display='block'; en.textContent='No cuentan: salto medio '+tsSec(S.resJmp)+' s · reacción inicial '+tsSec(S.rt)+' s'+(S.bad?' · círculos equivocados: '+S.bad:'');
   tsChart(E); var gb=$('btnGuardar'); if(gb){ gb.disabled=!n; gb.textContent='Guardar resultado'; }
@@ -770,8 +768,8 @@ function tsChart(E){   /* una barra por salto: arriba tarde, abajo antes de tiem
   var box=$('resChart'), n=E.length, W=330, H=136, X=36, mid=62, hh=52, mx=100, i, s, k, e, bw; if(!n){ box.innerHTML=''; return; }
   E.forEach(function(o){ mx=Math.max(mx,Math.abs(o.e)); }); bw=(W-X)/n;
   s='<svg viewBox="0 0 '+W+' '+H+'" font-family="Arial" font-size="10" font-weight="700" fill="#555">';
-  for(i=0;i<n;i++){ e=E[i].e; k=Math.max(1.5,Math.abs(e)/mx*hh); s+='<rect x="'+(X+i*bw+bw*0.12).toFixed(1)+'" width="'+(bw*0.76).toFixed(1)+'" y="'+(e<0?mid:mid-k).toFixed(1)+'" height="'+k.toFixed(1)+'" fill="'+(e<0?'#1f5fbf':'#c8321f')+'"/>'; }
-  s+='<path d="M'+X+' '+mid+'H'+W+'" stroke="#111" stroke-width="1.5"/><text x="0" y="13">+'+tsSec(mx,2)+'</text><text x="0" y="'+(mid+4)+'">0</text><text x="0" y="'+(mid+hh+2)+'">−'+tsSec(mx,2)+'</text><text x="'+X+'" y="'+(H-3)+'" fill="#c8321f">Arriba: tarde</text><text x="'+W+'" y="'+(H-3)+'" text-anchor="end" fill="#1f5fbf">Abajo: antes de tiempo</text></svg>';
+  for(i=0;i<n;i++){ e=E[i].e; k=Math.max(1.5,Math.abs(e)/mx*hh); s+='<rect x="'+(X+i*bw+bw*0.12).toFixed(1)+'" width="'+(bw*0.76).toFixed(1)+'" y="'+(e<0?mid:mid-k).toFixed(1)+'" height="'+k.toFixed(1)+'" fill="'+(e<0?'#111':'#c8321f')+'"/>'; }
+  s+='<path d="M'+X+' '+mid+'H'+W+'" stroke="#111" stroke-width="1.5"/><text x="0" y="13">+'+tsSec(mx,2)+'</text><text x="0" y="'+(mid+4)+'">0</text><text x="0" y="'+(mid+hh+2)+'">−'+tsSec(mx,2)+'</text><text x="'+X+'" y="'+(H-3)+'" fill="#c8321f">Arriba: tarde</text><text x="'+W+'" y="'+(H-3)+'" text-anchor="end" fill="#111">Abajo: antes de tiempo</text></svg>';
   box.innerHTML=s;
 }
 
@@ -908,7 +906,7 @@ function renderRankList(list, el, m, latest){
     pos.textContent=posLabel;
     var nm=document.createElement('div');nm.className='rank-full-name';nm.textContent=entry.name;
     var ms=document.createElement('div');ms.className='rank-full-ms';
-    ms.textContent=tsSec(m==='limite'?(entry.ensayos||0):tsTot(entry))+' s'; var sm=document.createElement('small'); sm.textContent='media '+entry.avg+' ms'; ms.appendChild(sm);
+    ms.textContent=tsSec(m==='limite'?(entry.ensayos||0):tsTot(entry))+' s'; var sm=document.createElement('small'); sm.textContent='media '+tsSec(entry.avg); ms.appendChild(sm);
     var dt=document.createElement('div');dt.className='rank-full-date';dt.textContent=entry.ts?fmtDate(entry.ts):'';
     row.appendChild(pos);row.appendChild(nm);row.appendChild(ms);row.appendChild(dt);
     return row;
@@ -1213,8 +1211,8 @@ function xRes(a,b){ return a+' &ndash; '+b; }
 /* ---------- x2 de Time Sense (2026-12-17): solo Normal o Extremo (Limite atenuado) ----------
    Jugador 1 = mitad de abajo, jugador 2 = mitad de arriba (girada 180 grados). Los dos tienen LA MISMA partida (mismos circulos, orden y
    velocidades) y X_SALTOS saltos. Gana el set quien acumula MENOS desfase al terminar los dos; ir deprisa no da ventaja (los saltos no cuentan).
-   Partido al mejor de 3 o 5 (opciones x2 comunes). 6 circulos, para que quepan grandes en media pantalla. */
-var X_SALTOS=10, X_R=[54,48,43,38,34,31];
+   Partido al mejor de 3 o 5 (opciones x2 comunes). Los mismos cinco circulos, en media pantalla. */
+var X_SALTOS=10;
 function x2EntryHint(){ return (selVal('segModo')==='extremo'?'Extremo':'Normal')+' &middot; '+X_SALTOS+' saltos cada uno. Gana el set quien acumula menos desfase. Cada uno juega en su mitad.'; }
 function xRender(){
   for(var p=0;p<2;p++){
@@ -1236,7 +1234,7 @@ function xMsg(p,m,stay){ var f=xZone(p,'.x2-flash'); f.textContent=m; clearTimeo
 function xReset(){ xClear(); X.games=[0,0]; X.gameNo=1; X.hist=[]; xPanelsOff(); xFlash(); xLightsOff(); }
 function xLightsOff(){ var b=$('x2Stim'); b.className=''; b.innerHTML=''; }
 function xStopBoards(){ if(X.bd) for(var p=0;p<2;p++){ X.bd[p].stop(); clearTimeout(xZone(p,'.x2-flash').__to); } }
-function xDeal(){ var h=xZone(0,'.x2-kb'), g=tsGame(h.clientWidth||340,h.clientHeight||230,X_SALTOS,X.mode==='extremo',X_R); X.sum=[0,0]; X.k=[0,0]; X.end=[false,false]; for(var p=0;p<2;p++) X.bd[p].load(g); }
+function xDeal(){ var h=xZone(0,'.x2-kb'), g=tsGame(h.clientWidth||340,h.clientHeight||230,X_SALTOS,X.mode==='extremo'); X.sum=[0,0]; X.k=[0,0]; X.end=[false,false]; for(var p=0;p<2;p++) X.bd[p].load(g); }
 function startX2(){
   if(!x2OptsGate(startX2)) return;   /* primero el selector de opciones (Partido al mejor de 3 o 5) */
   X.mode=selVal('segModo')==='extremo'?'extremo':'normal';
