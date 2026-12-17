@@ -245,6 +245,7 @@ if('serviceWorker' in navigator){
   @media (min-width:700px){.ts-help ol{font-size:21px;} .ts-help h2{font-size:28px;} .ts-go{font-size:19px;padding:17px 48px;}}
   #result .btn-save:disabled{background:#9A9A9A;cursor:default;} .rank-full-ms small{font-size:0.6rem;font-weight:700;color:#777;margin-left:6px;}
   #x2 .x2-kb{position:relative;flex:1;margin:0;border:0;padding:0;background:#fff;display:block;} #x2 .sch-xt{height:30px;} #x2 .sch-xt b{font-size:20px;} #x2 .x2-panel{justify-content:safe center;}
+  #rTime{font-size:40px;color:#111;} #rKT{color:#111;font-size:12px;}
   #resEns{font-size:12px;letter-spacing:0;text-transform:none;color:#555;}
   #grid{margin:0 auto auto;}   /* la rejilla pegada a la banda Busca (no centrada en vertical) */
   .sch-target{flex:none;display:flex;align-items:center;justify-content:center;gap:14px;height:54px;background:#111;border-top:4px solid #b03020;color:#fff;}
@@ -390,7 +391,7 @@ if('serviceWorker' in navigator){
           <button class="start-btn rank-btn" ontouchend="event.stopPropagation();" onclick="showRanking()" aria-label="Ranking"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#333333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 13.5v7.5M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 4H4v2a3 3 0 0 0 3 3M17 4h3v2a3 3 0 0 1-3 3"/></svg></button>
         </div>
       </div>
-  <div class="app-ver" style="margin-top:6px;padding-top:0;">v2</div>
+  <div class="app-ver" style="margin-top:6px;padding-top:0;">v3</div>
   <div id="user-name-bar" style="margin-top:8px;">
     <div style="display:flex;width:200px;gap:0;margin:0 auto;">
       <input id="user-ini-input" type="text" maxlength="3" placeholder="INI"
@@ -441,7 +442,7 @@ if('serviceWorker' in navigator){
     <div class="game-body">
       <div class="stats">
         <div class="stat"><div class="k" id="stK1">Saltos</div><div class="v" id="st1">--</div></div>
-        <div class="stat main"><div class="k" id="stK2">Desfase</div><div class="v" id="st2">--</div></div>
+        <div class="stat main"><div class="k" id="stK2">Media</div><div class="v" id="st2">--</div></div>
         <div class="stat"><div class="k" id="stK3">Salto</div><div class="v" id="st3">--</div></div>
       </div>
       <div class="prog-row">
@@ -604,6 +605,55 @@ function seg(id){
 }
 function selVal(id){ var b=$(id).querySelector('button.sel'); return b?b.getAttribute('data-v'):null; }
 
+/* TIME SENSE · aspectos de circulo y aro (Roberto, 17-dic-2026): Cronometro = Normal, LED = Extremo, Neon = Limite. Las otras tres muestras: _maquetas/timesense-aros-muestras.js. Cada funcion dibuja un circulo en o {x,y,r}.
+   q: {run (aro girando), on (parpadeo encendido), bad (toque equivocado), p (0..1 del aro), a0 (angulo de cierre), al (opacidad del aro)} */
+var TS_AROS=(function(){
+  var T=Math.PI*2;
+  function lin(c,x0,y0,x1,y1,s){ var g=c.createLinearGradient(x0,y0,x1,y1); s.forEach(function(k){ g.addColorStop(k[0],k[1]); }); return g; }
+  function rad(c,x0,y0,r0,x1,y1,r1,s){ var g=c.createRadialGradient(x0,y0,r0,x1,y1,r1); s.forEach(function(k){ g.addColorStop(k[0],k[1]); }); return g; }
+  function disc(c,o,r,f){ c.beginPath(); c.arc(o.x,o.y,r,0,T); c.fillStyle=f; c.fill(); }
+  function ring(c,o,r,w,f,a,b,cap){ c.beginPath(); c.arc(o.x,o.y,r,a==null?0:a,b==null?T:b); c.lineWidth=w; c.strokeStyle=f; c.lineCap=cap||'butt'; c.stroke(); c.lineCap='butt'; }
+  function ray(c,o,a,r0,r1,w,f){ c.beginPath(); c.moveTo(o.x+Math.cos(a)*r0,o.y+Math.sin(a)*r0); c.lineTo(o.x+Math.cos(a)*r1,o.y+Math.sin(a)*r1); c.lineWidth=w; c.strokeStyle=f; c.stroke(); }
+  function shadow(c,o,r){ disc(c,{x:o.x,y:o.y+r*0.035},r*1.04,rad(c,o.x,o.y+r*0.035,r*0.9,o.x,o.y+r*0.035,r*1.04,[[0,'rgba(0,0,0,.38)'],[1,'rgba(0,0,0,0)']])); }
+  function chrome(c,o,r){ disc(c,o,r,lin(c,o.x-r*0.7,o.y-r,o.x+r*0.7,o.y+r,[[0,'#ffffff'],[0.28,'#b9bcc0'],[0.5,'#f4f5f6'],[0.72,'#8b8f94'],[1,'#d9dbde']])); ring(c,o,r-0.5,1,'#6d7075'); }
+  function tri(c,o,a,r,s,f){ var x=o.x+Math.cos(a)*r,y=o.y+Math.sin(a)*r, u=Math.cos(a),v=Math.sin(a); c.beginPath(); c.moveTo(x,y); c.lineTo(x+u*s-v*s*0.62,y+v*s+u*s*0.62); c.lineTo(x+u*s+v*s*0.62,y+v*s-u*s*0.62); c.closePath(); c.fillStyle=f; c.fill(); }
+  /* boton central con volumen y brillo */
+  function ball(c,o,r,q,idle){
+    var k=q.bad?['#a9a9a9','#7a7a7a','#4d4d4d']:q.run?['#5a5a5a','#1d1d1d','#000000']:q.on?['#ff8a73','#d8321f','#86160a']:(idle||['#ffffff','#e9eaec','#b7babf']);
+    disc(c,o,r,rad(c,o.x-r*0.3,o.y-r*0.4,r*0.05,o.x,o.y,r*1.02,[[0,k[0]],[0.55,k[1]],[1,k[2]]]));
+    c.save(); c.beginPath(); c.ellipse(o.x,o.y-r*0.5,r*0.6,r*0.32,0,0,T); c.fillStyle=lin(c,0,o.y-r*0.85,0,o.y-r*0.15,[[0,q.run?'rgba(255,255,255,.34)':'rgba(255,255,255,.62)'],[1,'rgba(255,255,255,0)']]); c.fill(); c.restore();
+  }
+  function alpha(c,q,f){ if(q.run && q.al>0 && q.p>0){ c.globalAlpha=q.al; f(q.a0,q.a0+q.p*T); c.globalAlpha=1; } }
+
+  return {
+    crono:{ n:'Cronómetro', d:'Esfera blanca con marcas de minutero y una aguja que barre', f:function(c,o,q){
+      var R=o.r, d=R*0.9, i=R*0.56, k; shadow(c,o,R); chrome(c,o,R); disc(c,o,d,rad(c,o.x,o.y,i,o.x,o.y,d,[[0,'#ffffff'],[1,'#ecebe6']]));
+      alpha(c,q,function(a,b){ ring(c,o,(d+i)/2,d-i,'rgba(200,50,31,.88)',a,b); });
+      for(k=0;k<60;k++) ray(c,o,k*T/60-T/4,d-R*(k%5?0.07:0.15),d-R*0.015,k%5?1:2.4,'#1a1a1a');
+      alpha(c,q,function(a,b){ ray(c,o,b,i*0.9,d,3.5,'#7d1509'); });
+      ring(c,o,i+1,2,'#c9c9c4'); ball(c,o,i,q); if(q.run) tri(c,o,q.a0,d+R*0.01,-R*0.19,'#111111'); } },
+
+    led:{ n:'LED', d:'Segmentos de luz que se encienden uno tras otro', f:function(c,o,q){
+      var R=o.r, n=40, m=R*0.82, w=R*0.2, k, a, gap=T/n*0.16, lit; shadow(c,o,R); disc(c,o,R,rad(c,o.x,o.y-R*0.4,R*0.1,o.x,o.y,R,[[0,'#3b3b3b'],[1,'#0a0a0a']])); ring(c,o,R-1,2,'#8e9196');
+      for(k=0;k<n;k++){ a=(q.run?q.a0:-T/4)+k*T/n; ring(c,o,m,w,'#343434',a+gap,a+T/n-gap); }
+      alpha(c,q,function(){ var v=q.p*n, al=c.globalAlpha; for(k=0;k<n && k<v;k++){ a=q.a0+k*T/n; lit=Math.min(1,v-k); c.globalAlpha=al*lit*0.28; ring(c,o,m,w*1.5,'#ff3b20',a,a+T/n); c.globalAlpha=al*lit; ring(c,o,m,w,k/n>0.85?'#ff8f6b':'#ff4128',a+gap,a+T/n-gap); } });
+      ball(c,o,R*0.64,q); if(q.run) tri(c,o,q.a0,R*0.99,-R*0.14,'#ffd24a'); } },
+
+    neon:{ n:'Neón', d:'Círculo negro con un aro de luz que brilla al llenarse', f:function(c,o,q){
+      var R=o.r, m=R*0.83; shadow(c,o,R); disc(c,o,R,rad(c,o.x,o.y,R*0.5,o.x,o.y,R,[[0,'#2c2c2e'],[0.8,'#141415'],[1,'#000000']])); ring(c,o,R-0.75,1.5,'#4a4a4d');
+      ring(c,o,m,R*0.07,'#3d3d40'); ring(c,o,m,R*0.02,'#5c5c60');
+      alpha(c,q,function(a,b){ var al=c.globalAlpha, x=o.x+Math.cos(b)*m, y=o.y+Math.sin(b)*m; [[0.30,0.10],[0.21,0.18],[0.14,0.35],[0.085,1]].forEach(function(z){ c.globalAlpha=al*z[1]; ring(c,o,m,R*z[0],'#ff3a22',a,b,z[1]<1?'round':'butt'); }); c.globalAlpha=al; ring(c,o,m,R*0.03,'#ffd9d0',a,b); disc(c,{x:x,y:y},R*0.075,'#ffffff'); });
+      ball(c,o,R*0.62,q,['#6a6a6e','#3a3a3d','#1c1c1e']); if(!q.run && !q.on && !q.bad) ring(c,o,R*0.62,1.5,'#77777b'); if(q.run) tri(c,o,q.a0,R*0.98,-R*0.11,'#ffffff'); } }
+  };
+})();
+/* los circulos que no giran se dibujan una vez y se reutilizan (movil) */
+var TS_CACHE={};
+function tsAro(c,sk,o,q,px){
+  if(q.run){ TS_AROS[sk].f(c,o,q); return; }
+  var k=[sk,Math.round(o.r*px),q.bad?2:q.on?1:0].join('_'), m=o.r*1.12, v=TS_CACHE[k];
+  if(!v){ if(Object.keys(TS_CACHE).length>40) TS_CACHE={}; v=TS_CACHE[k]=document.createElement('canvas'); v.width=v.height=Math.ceil(2*m*px); var x=v.getContext('2d'); x.scale(px,px); TS_AROS[sk].f(x,{x:m,y:m,r:o.r},q); }
+  c.drawImage(v,o.x-m,o.y-m,v.width/px,v.height/px);
+}
 var S={mode:'normal',stim:'std',total:'15',n:15,name:'RDS',sport:'',E:[],J:[],times:[],t0:0,running:false,raf:0,iv:0,lock:true,countIv:0,coverTo:0,blankTo:0,resEnsayos:0,
   sum:0,up:0,rt:0,bad:0,saved:null,resAvg:0,resTotal:0,board:null};
 
@@ -612,14 +662,15 @@ var S={mode:'normal',stim:'std',total:'15',n:15,name:'RDS',sport:'',E:[],J:[],ti
    5 circulos, cada uno con un aro. El siguiente parpadea (solo el centro). Al pulsarlo, su aro se va completando
    mientras se MANTIENE el dedo; hay que SOLTAR justo cuando se cierra y saltar al siguiente.
    DESFASE = momento de soltar - momento del cierre (negativo = antes, positivo = tarde). Se suma en valor absoluto.
-   SALTO = de soltar a tocar el siguiente. El salto y la reaccion inicial se muestran pero NO cuentan (Roberto, 17-dic).
+   RESULTADO (v3, Roberto, 17-dic-2026): la MEDIA del desfase (en Limite, el tiempo aguantado); el desfase total se da aparte.
+   SALTO MEDIO = media de la reaccion al primer circulo y de los saltos (de soltar a tocar el siguiente). No suma, pero DESEMPATA en el ranking.
    Normal: el aro se ve siempre y empieza a las 12. Extremo: se difumina y desaparece a la MITAD y empieza en cualquier punto (marca negra).
    Limite: como Extremo, con un credito de TS_CREDIT (5 s) del que se descuenta cada desfase; termina al agotarse. Resultado = tiempo
    aguantado, que corre SOLO mientras gira un aro (decision mia: si corriera tambien en los saltos, bastaria con ir despacio entre circulos).
    Velocidad: vueltas de TS_VEL segundos, un valor de cada tramo (reparto equivalente para todos) y sin dos parecidas seguidas.
    Soltar antes de TS_MIN ms = toque corto: se repite ese circulo sin penalizar. Tocar otro circulo = fallo (se cuenta, no penaliza).
    Datos: {mode, stim:'std', total ('15'|'25'|'50'; Limite '5'), name, avg = desfase medio (ms), tt = desfase total (ms), ensayos (saltos; en
-   Limite, ms aguantados), med = desfase medio con signo, jmp = salto medio, n = saltos, ts}. */
+   Limite, ms aguantados), med = desfase medio con signo, jmp = salto medio con la reaccion al primero, n = saltos, ts}. */
 var TS_VEL=[0.7,1.7], TS_CREDIT=5000, TS_MIN=250, TS_HIDE=0.5, TS_GAP=12, TS_EDGE=6, TS_RMAX=120;
 function filterInitials(el){ el.value=el.value.replace(/[^A-Za-z]/g,'').toUpperCase(); }
 function shuffleArr(a){ var i,j,t; for(i=a.length-1;i>0;i--){ j=Math.floor(Math.random()*(i+1)); t=a[i];a[i]=a[j];a[j]=t; } return a; }
@@ -682,13 +733,11 @@ TSBoard.prototype={
     if(this.cb.err) this.cb.err(er,k); if(this.st==='play' && k+1>=this.g.n){ this.stop(); this.loopOn(); clearInterval(this.iv); this.iv=0; if(this.cb.end) this.cb.end(); } },
   draw:function(){ var c=this.cx, g=this.g, me=this, now=performance.now(), s; if(!this.W) return; c.setTransform(this.d,0,0,this.d,0,0); c.clearRect(0,0,this.W,this.H); if(!g) return;
     s=this.s; c.translate(this.ox,this.oy); c.scale(s,s);
-    g.C.forEach(function(o,i){ var lw=o.r*0.26, r=o.r-lw/2, run=i===me.act && me.st==='play' && !me.rel, on=i===me.next && Math.floor((now-me.bt)/me.per)%2===0, bad=i===me.badC && now-me.badT<260, p, a0, al=1;
-      c.lineWidth=lw; c.strokeStyle='#dcdcd8'; c.beginPath(); c.arc(o.x,o.y,r,0,7); c.stroke();
-      if(run){ p=Math.min(1,(now-me.t0)/g.D[me.k]); a0=-Math.PI/2+g.A[me.k]*Math.PI/180; if(g.hide) al=Math.max(0,Math.min(1,(TS_HIDE-p)/0.12));
-        if(al>0 && p>0){ c.globalAlpha=al; c.strokeStyle='#c8321f'; c.beginPath(); c.arc(o.x,o.y,r,a0,a0+p*2*Math.PI); c.stroke(); c.globalAlpha=1; } }
-      c.beginPath(); c.arc(o.x,o.y,o.r-lw+0.5,0,7); c.fillStyle=bad?'#777':(run?'#111':(on?'#c8321f':'#fff')); c.fill();
-      c.lineWidth=2; c.strokeStyle='#111'; c.beginPath(); c.arc(o.x,o.y,o.r,0,7); c.stroke(); c.beginPath(); c.arc(o.x,o.y,o.r-lw,0,7); c.stroke();
-      if(run){ c.lineWidth=4; c.beginPath(); c.moveTo(o.x+Math.cos(a0)*(o.r-lw-3),o.y+Math.sin(a0)*(o.r-lw-3)); c.lineTo(o.x+Math.cos(a0)*(o.r+5),o.y+Math.sin(a0)*(o.r+5)); c.stroke(); } });
+    var sk=g.sk||(g.hide?'led':'crono');
+    g.C.forEach(function(o,i){ var q={ run:i===me.act && me.st==='play' && !me.rel, bad:i===me.badC && now-me.badT<260 }, p;
+      q.on=!q.run && i===me.next && Math.floor((now-me.bt)/me.per)%2===0;
+      if(q.run){ p=q.p=Math.max(0,Math.min(1,(now-me.t0)/g.D[me.k])); q.a0=-Math.PI/2+g.A[me.k]*Math.PI/180; q.al=g.hide?Math.max(0,Math.min(1,(TS_HIDE-p)/0.12)):1; q.bad=false; }
+      tsAro(c,sk,o,q,s*me.d); });
     me.fb=me.fb.filter(function(f){ return now-f.t<1000; }); me.fb.forEach(function(f){ var o=g.C[f.i], sz=Math.max(17/s,o.r*0.36), m=sz*2.2, x=Math.max(m,Math.min(g.w-m,o.x)); c.globalAlpha=Math.min(1,(1000-(now-f.t))/300); c.font='900 '+sz+'px Arial'; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=6/s; c.lineJoin='round'; c.strokeStyle='#fff'; c.strokeText(f.s,x,o.y); c.fillStyle=f.c; c.fillText(f.s,x,o.y); c.globalAlpha=1; }); }
 };
 
@@ -709,10 +758,10 @@ function tsIntro(){
   tsClear(); show('game'); $('game').classList.add('intro');
   var m=S.mode, L=['Pulsa el c&iacute;rculo que <b>parpadea</b> y <b>mant&eacute;n el dedo</b>. Su aro empieza a llenarse.'];
   if(m==='normal') L.push('<b>Suelta justo cuando el aro se complete</b>, arriba, en la marca negra.');
-  else L.push('A la mitad, <b>el aro desaparece</b>. Calcula cu&aacute;ndo llega a la marca negra y <b>suelta en ese momento</b>.');
+  else L.push('A la mitad, <b>el aro desaparece</b>. Calcula cu&aacute;ndo llega a la marca '+(m==='limite'?'blanca':'amarilla')+' y <b>suelta en ese momento</b>.');
   L.push('Salta al siguiente c&iacute;rculo que parpadea. Cada aro tiene su velocidad.');
   if(m==='limite') L.push('Tienes <b>5 segundos de cr&eacute;dito</b>. Cada desfase, por adelantarte o por retrasarte, se resta. El tiempo cuenta mientras gira un aro: aguanta todo lo que puedas.');
-  else L.push('Cuenta el <b>desfase</b>: lo que te adelantas o te retrasas al soltar. Lo que tardas en saltar no cuenta.');
+  else L.push('El resultado es la <b>media del desfase</b>: lo que te adelantas o te retrasas al soltar. Si hay empate, gana quien salta m&aacute;s r&aacute;pido de c&iacute;rculo a c&iacute;rculo.');
   $('tsHelpT').innerHTML='<h2>'+(m==='normal'?'Normal':(m==='extremo'?'Extremo':'L&iacute;mite'))+(m==='limite'?'':' &middot; '+S.total+' saltos')+'</h2><ol><li>'+L.join('</li><li>')+'</li></ol>';
   $('tsHelp').classList.add('on');
 }
@@ -723,7 +772,7 @@ function runGame(){
   tsClear(); show('game'); $('game').classList.remove('intro'); $('tsHelp').classList.remove('on');
   var lim=S.mode==='limite';
   S.n=lim?400:parseInt(S.total,10); S.E=[]; S.J=[]; S.times=[]; S.sum=0; S.up=0; S.rt=0; S.bad=0; S.saved=null; S.resEnsayos=0;
-  $('stK1').textContent=lim?'Tiempo':'Saltos'; $('stK2').textContent=lim?'Crédito':'Desfase'; $('stK3').textContent='Salto';
+  $('stK1').textContent=lim?'Tiempo':'Saltos'; $('stK2').textContent=lim?'Crédito':'Media'; $('stK3').textContent='Salto';
   if(!S.board) S.board=new TSBoard($('grid'),{
     early:function(){ tsMsg('Espera a que parpadee',900); },
     first:function(rt){ S.rt=rt; tsMsg(''); },
@@ -731,14 +780,14 @@ function runGame(){
     bad:function(){ S.bad++; sndFail(); tsMsg('Ese no: el que parpadea',900); },
     short:function(){ tsMsg('Mantén el dedo hasta que se complete el aro',1800); },
     err:function(er,k){ tsErr(er,k); }, tick:function(t){ tsTick(t); }, end:function(){ tsEnd(); } });
-  var h=$('grid'); S.board.load(tsGame(h.clientWidth||340, h.clientHeight||480, S.n, S.mode!=='normal'));
+  var h=$('grid'); var g=tsGame(h.clientWidth||340, h.clientHeight||480, S.n, S.mode!=='normal'); if(lim) g.sk='neon'; S.board.load(g);
   tsStats(); setProgress(lim?1:0); $('st3').textContent='--';
   var n=3, el=$('sqCount');
   (function step(){ if(n<=0){ el.textContent=''; S.coverTo=0; S.running=true; S.lock=false; S.t0=performance.now(); S.board.go(); return; } el.textContent=String(n); n--; S.coverTo=setTimeout(step,800); })();
 }
 function tsStats(){
   if(S.mode==='limite'){ $('st1').textContent=tsSec(S.up,1); $('st2').textContent=tsSec(Math.max(0,TS_CREDIT-S.sum)); setProgress(Math.max(0,1-S.sum/TS_CREDIT)); }
-  else { $('st1').textContent=S.E.length+'/'+S.n; $('st2').textContent=tsSec(S.sum); setProgress(S.E.length/S.n); }
+  else { $('st1').textContent=S.E.length+'/'+S.n; $('st2').textContent=S.E.length?tsSec(S.sum/S.E.length):'--'; setProgress(S.E.length/S.n); }
 }
 function tsTick(now){   /* Limite: el reloj corre con el aro; si el retraso se come el credito que queda, se acaba */
   if(!S.running || S.mode!=='limite') return; var o=S.board.held(now); if(!o) return;
@@ -755,12 +804,13 @@ function tsEnd(){ if(!S.running) return; S.running=false; S.lock=true; tsMsg('')
 function tsMean(a){ return a.length?a.reduce(function(x,y){ return x+y; },0)/a.length:0; }
 function finishNormal(){
   var lim=S.mode==='limite', E=S.E, n=E.length, ab=E.map(function(o){ return Math.abs(o.e); }), med=tsMean(E.map(function(o){ return o.e; })), avg=tsMean(ab);
-  S.resAvg=avg; S.resTotal=S.sum; S.resMed=med; S.resJmp=tsMean(S.J); S.resEnsayos=lim?Math.round(S.up):n; S.saved=n?false:null;
-  $('rK1').textContent=lim?'Tiempo aguantado':'Desfase total'; $('rAvg').textContent=tsSec(lim?S.up:S.sum); $('rK2').textContent='segundos · '+n+(n===1?' salto':' saltos');
-  $('rTime').textContent=tsSec(avg); $('rKT').textContent='Media (s)'; $('rBest').textContent=n?tsSec(Math.min.apply(null,ab)):'--'; $('rK3').textContent='Mejor (s)';
-  $('rWorst').textContent=tsSec(med); $('rK4').textContent=Math.abs(med)<10?'Sin tendencia':(med<0?'Te adelantas (s)':'Te retrasas (s)');
+  S.resAvg=avg; S.resTotal=S.sum; S.resMed=med; S.resJmp=tsMean([S.rt].concat(S.J)); S.resEnsayos=lim?Math.round(S.up):n; S.saved=n?false:null;
+  $('rK1').textContent=lim?'Tiempo aguantado':'Desfase medio'; $('rAvg').textContent=n?tsSec(lim?S.up:avg):'--'; $('rK2').textContent='segundos · '+n+(n===1?' salto':' saltos');
+  $('rTime').textContent=n?tsSec(S.resJmp):'--'; $('rKT').textContent='Salto medio (s)';
+  $('rBest').textContent=n?tsSec(lim?avg:S.sum):'--'; $('rK3').textContent=lim?'Desfase medio (s)':'Desfase total (s)';
+  $('rWorst').textContent=n?tsSec(med):'--'; $('rK4').textContent=Math.abs(med)<10?'Sin tendencia':(med<0?'Te adelantas (s)':'Te retrasas (s)');
   var rm=$('resMsg'); rm.style.display=lim?'block':'none'; rm.textContent='Crédito agotado';
-  var en=$('resEns'); en.style.display='block'; en.textContent='No cuentan: salto medio '+tsSec(S.resJmp)+' s · reacción inicial '+tsSec(S.rt)+' s'+(S.bad?' · círculos equivocados: '+S.bad:'');
+  var en=$('resEns'); en.style.display='block'; en.textContent=(n?'Mejor desfase '+tsSec(Math.min.apply(null,ab))+' s · ':'')+'reacción al primero '+tsSec(S.rt)+' s'+(S.bad?' · círculos equivocados: '+S.bad:'');
   tsChart(E); var gb=$('btnGuardar'); if(gb){ gb.disabled=!n; gb.textContent='Guardar resultado'; }
   showSaveScreen();
 }
@@ -785,7 +835,7 @@ function updatePos(){
     if(S.libre||!isFinite(S.resAvg)) return;
     
     var g=loadRankCache(rankCacheKey(S.mode,S.stim,S.total)); if(!g) return;
-    var nm=(S.sport?(S.name+'-'+S.sport):S.name), rec={ name:nm, avg:Math.round(S.resAvg), ensayos:S.resEnsayos, tt:Math.round(S.resTotal), ts:Date.now() };
+    var nm=(S.sport?(S.name+'-'+S.sport):S.name), rec={ name:nm, avg:Math.round(S.resAvg), ensayos:S.resEnsayos, tt:Math.round(S.resTotal), jmp:Math.round(S.resJmp||0), ts:Date.now() };
     
     var rows=mergeRank(g,pendingOnly(loadLb(lbKey(S.mode,S.stim,S.total))));
     sortLb(rows,S.mode);
@@ -816,8 +866,8 @@ function loadLb(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catc
 function rankCacheKey(mode,stim,total){ return 'rds_tsense_rankcache_'+mode+'_'+stim+'_'+total; }
 function loadRankCache(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
 function saveRankCache(k,rows){ try{ localStorage.setItem(k, JSON.stringify(rows)); localStorage.setItem(k+'_ts', String(Date.now())); }catch(e){} }
-function tsTot(r){ return r.tt!=null?r.tt:(r.avg||0)*(r.ensayos||1); }
-function sortLb(lb,mode){ if(mode==='limite') lb.sort(function(a,b){ return ((b.ensayos||0)-(a.ensayos||0))||(a.avg-b.avg); }); else lb.sort(function(a,b){ return tsTot(a)-tsTot(b); }); }
+function sortLb(lb,mode){ var J=function(r){ return r.jmp||99999; };   /* a igualdad de ms, salto medio mas rapido */
+  if(mode==='limite') lb.sort(function(a,b){ return ((b.ensayos||0)-(a.ensayos||0))||(J(a)-J(b)); }); else lb.sort(function(a,b){ return ((a.avg||0)-(b.avg||0))||(J(a)-J(b)); }); }
 function saveScore(avg,total){
   var nm = S.sport ? (S.name+'-'+S.sport) : S.name;
   var rec={ mode:S.mode, stim:S.stim, total:S.total, name:nm, ensayos:S.resEnsayos, avg:Math.round(avg), tt:Math.round(total), med:Math.round(S.resMed||0), jmp:Math.round(S.resJmp||0), n:S.E.length, ts:Date.now() };
@@ -883,7 +933,7 @@ function renderRankList(list, el, m, latest){
       var ae=(a.ensayos||0), be=(b.ensayos||0);
       return ae>be || (ae===be && av<bv);
     }
-    return tsTot(a)<tsTot(b);
+    return av<bv || (av===bv && (a.jmp||99999)<(b.jmp||99999));
   }
   var medals=['gold','silver','bronze'];
   var meName=getHomeName();
@@ -906,7 +956,7 @@ function renderRankList(list, el, m, latest){
     pos.textContent=posLabel;
     var nm=document.createElement('div');nm.className='rank-full-name';nm.textContent=entry.name;
     var ms=document.createElement('div');ms.className='rank-full-ms';
-    ms.textContent=tsSec(m==='limite'?(entry.ensayos||0):tsTot(entry))+' s'; var sm=document.createElement('small'); sm.textContent='media '+tsSec(entry.avg); ms.appendChild(sm);
+    ms.textContent=tsSec(m==='limite'?(entry.ensayos||0):entry.avg)+' s'; var sm=document.createElement('small'); sm.textContent='salto '+(entry.jmp?tsSec(entry.jmp):'--'); ms.appendChild(sm);
     var dt=document.createElement('div');dt.className='rank-full-date';dt.textContent=entry.ts?fmtDate(entry.ts):'';
     row.appendChild(pos);row.appendChild(nm);row.appendChild(ms);row.appendChild(dt);
     return row;
@@ -1016,7 +1066,7 @@ function renderRank(mode,stim,total){
   stopRankWatch();
   var latest=null;
   if(S.saved===false && isFinite(S.resAvg) && lbKey(S.mode,S.stim,S.total)===key){
-    latest={ name:(S.sport?(S.name+'-'+S.sport):S.name), avg:Math.round(S.resAvg), ensayos:S.resEnsayos, tt:Math.round(S.resTotal), ts:Date.now() };
+    latest={ name:(S.sport?(S.name+'-'+S.sport):S.name), avg:Math.round(S.resAvg), ensayos:S.resEnsayos, tt:Math.round(S.resTotal), jmp:Math.round(S.resJmp||0), ts:Date.now() };
   } else if(S.lastRec && S.lastRecKey===key){
     latest=S.lastRec;
   }
@@ -1216,7 +1266,7 @@ var X_SALTOS=10;
 function x2EntryHint(){ return (selVal('segModo')==='extremo'?'Extremo':'Normal')+' &middot; '+X_SALTOS+' saltos cada uno. Gana el set quien acumula menos desfase. Cada uno juega en su mitad.'; }
 function xRender(){
   for(var p=0;p<2;p++){
-    xZone(p,'.x2-pts').innerHTML='Desfase <b>'+tsSec(X.sum[p],2)+'</b>';
+    xZone(p,'.x2-pts').innerHTML='Media <b>'+(X.k[p]?tsSec(X.sum[p]/X.k[p]):'--')+'</b>';
     xZone(p,'.x2-who').textContent='Jugador '+(p+1);
     xZone(p,'.x2-gm').innerHTML='Sets <b>'+xRes(X.games[p],X.games[1-p])+'</b>';
     xZone(p,'.sch-xt').innerHTML='Saltos <b>'+X.k[p]+'/'+X_SALTOS+'</b>';
@@ -1269,16 +1319,16 @@ function xGameEnd(i){
   if(X.games[i]>=X_WINGAMES){
     X.on=false; X.state='end'; $('x2Stop').style.display='none'; sndSymbol();
     for(p=0;p<2;p++){
-      for(h=[],j=0;j<X.hist.length;j++) h.push(xRes(tsSec(X.hist[j][p]),tsSec(X.hist[j][1-p])));
+      for(h=[],j=0;j<X.hist.length;j++) h.push(xRes(tsSec(X.hist[j][p]/X_SALTOS),tsSec(X.hist[j][1-p]/X_SALTOS)));
       xPanel(p,'<div class="x2-pt">'+(p===i?'¡Enhorabuena, Jugador '+(p+1)+'!':'Jugador '+(i+1)+' gana el partido')+'</div>'
-        +'<div class="x2-pr">'+(p===i?'Has ganado el partido ':'Has perdido el partido ')+xRes(X.games[p],X.games[1-p])+'<br>Desfase en cada set:<br>'+h.join('<br>')+'</div>'
+        +'<div class="x2-pr">'+(p===i?'Has ganado el partido ':'Has perdido el partido ')+xRes(X.games[p],X.games[1-p])+'<br>Desfase medio en cada set:<br>'+h.join('<br>')+'</div>'
         +'<div class="x2-pbs">'+xBtn('home','Inicio',true)+xBtn('again','Repetir')+'</div>');
     }
     return;
   }
   X.state='between'; X.ready=[false,false];
   for(p=0;p<2;p++) xPanel(p,'<div class="x2-pt">Has '+(p===i?'ganado':'perdido')+' el set '+X.gameNo+'</div>'
-    +'<div class="x2-pr">Tu desfase: '+tsSec(X.sum[p])+' s<br>Tu rival: '+tsSec(X.sum[1-p])+' s<br>Sets '+xRes(X.games[p],X.games[1-p])+'</div>'
+    +'<div class="x2-pr">Tu media: '+tsSec(X.sum[p]/X_SALTOS)+' s<br>Tu rival: '+tsSec(X.sum[1-p]/X_SALTOS)+' s<br>Sets '+xRes(X.games[p],X.games[1-p])+'</div>'
     +xBtn('next','Continuar'));
 }
 function xStop(){
