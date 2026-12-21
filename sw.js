@@ -1,5 +1,5 @@
 /* RDS Time Sense - Service Worker */
-var CACHE = 'timesense-v5';
+var CACHE = 'timesense-v6';
 var ASSETS = [
   './',
   './index.html',
